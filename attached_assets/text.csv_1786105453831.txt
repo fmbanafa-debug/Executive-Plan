@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>مؤشر التنفيذ والأسماء الاستراتيجي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap');
+        body { font-family: 'Tajawal', sans-serif; background-color: #f3f4f6; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        .task-card { transition: all 0.2s ease; border: 1px solid transparent; }
+        .task-card:hover { border-color: #3b82f6; transform: translateY(-2px); }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b px-6 py-4 flex justify-between items-center shadow-sm">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800">مخطط التنفيذ الذكي</h1>
+            <p class="text-sm text-slate-500">تحويل العلاقات إلى مهام إنجاز</p>
+        </div>
+        <div class="flex gap-2">
+            <button onclick="saveData()" class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700">
+                <i class="fas fa-save ml-2"></i>حفظ التعديلات
+            </button>
+        </div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Right Sidebar: Names Index -->
+        <aside class="w-80 bg-white border-l flex flex-col shadow-xl">
+            <div class="p-4 border-b">
+                <div class="relative">
+                    <input type="text" id="nameSearch" onkeyup="filterNames()" placeholder="بحث في الأسماء..." 
+                           class="w-full pr-10 pl-4 py-2 bg-slate-100 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <i class="fas fa-search absolute right-3 top-2.5 text-slate-400"></i>
+                </div>
+            </div>
+            <div id="namesList" class="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
+                <!-- Names will be injected here -->
+            </div>
+        </aside>
+
+        <!-- Main Content: Task Board -->
+        <main class="flex-1 overflow-y-auto p-6 custom-scrollbar">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-slate-700">لوحة المهام الاستراتيجية</h2>
+                <button onclick="addNewTask()" class="text-blue-600 hover:bg-blue-50 px-3 py-1 rounded-md text-sm border border-blue-200">
+                    + إضافة مهمة جديدة
+                </button>
+            </div>
+
+            <div id="taskGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <!-- Tasks will be injected here -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="modalOverlay" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div id="modalHeader" class="bg-slate-50 px-6 py-4 border-b flex justify-between items-center">
+                <h3 id="modalTitle" class="font-bold text-lg">تعديل البيانات</h3>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="modalBody" class="p-6 space-y-4">
+                <!-- Modal content injected here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data derived from PDF and extended for editing
+        const initialNames = [
+            "مشعل الناسي", "من جحلان", "فردوس", "ابو عزوز", "سعدون", "الطف", "عبد العزيز الخطيب", "محسن باغزال",
+            "ستار", "بسعة", "سماج", "الاء باغزال", "منصور الحربي", "عاصم النسيماني", "ياسين", "ياسر با عبد الله",
+            "بدر المسند", "سالم بن محفوظ", "احمد المسند", "يوسف", "فهد الشريف", "خالد بانافع", "فيصل بانافع",
+            "ابو ثابت", "ابو ابراهيم", "خالي حامد", "خالي سعيد", "خالي محمد", "هدى", "ناهد", "رزان", "مهند بنجابي"
+        ];
+
+        const initialTasks = [
+            { id: 1, title: "صناعة الاستراتيجيات", desc: "تطوير الخطط البعيدة المدى", assigned: [], category: "عمليات" },
+            { id: 2, title: "صناعة آليات العمل", desc: "ضبط الإجراءات الداخلية", assigned: [], category: "عمليات" },
+            { id: 3, title: "التواصل البيئي والسلوكي", desc: "تحليل التأثير الاجتماعي", assigned: [], category: "تواصل" },
+            { id: 4, title: "خبير تواصل مالي", desc: "إدارة التواصل مع الجهات المالية", assigned: [], category: "تواصل" },
+            { id: 5, title: "التمثيل القانوني", desc: "متابعة السجل التجاري والأنظمة", assigned: [], category: "قانوني" }
+        ];
+
+        let contacts = JSON.parse(localStorage.getItem('app_contacts')) || initialNames.map((name, i) => ({
+            id: i, name, phone: "", email: "", notes: ""
+        }));
+
+        let tasks = JSON.parse(localStorage.getItem('app_tasks')) || initialTasks;
+
+        // Initialize UI
+        function init() {
+            renderNames();
+            renderTasks();
+        }
+
+        function renderNames() {
+            const list = document.getElementById('namesList');
+            list.innerHTML = contacts.map(c => `
+                <div class="group flex items-center justify-between p-3 rounded-lg hover:bg-blue-50 border border-transparent hover:border-blue-100 transition-all cursor-pointer"
+                     onclick="editContact(${c.id})">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-full bg-slate-200 flex items-center justify-center text-xs font-bold text-slate-600">
+                            ${c.name.charAt(0)}
+                        </div>
+                        <div>
+                            <p class="text-sm font-medium text-slate-700">${c.name}</p>
+                            <p class="text-[10px] text-slate-400">${c.phone || 'بدون رقم'}</p>
+                        </div>
+                    </div>
+                    <i class="fas fa-chevron-left text-[10px] text-slate-300 opacity-0 group-hover:opacity-100"></i>
+                </div>
+            `).join('');
+        }
+
+        function renderTasks() {
+            const grid = document.getElementById('taskGrid');
+            grid.innerHTML = tasks.map(t => {
+                const assignedNames = t.assigned.map(id => contacts.find(c => c.id === id)).filter(Boolean);
+                return `
+                    <div class="task-card bg-white p-5 rounded-2xl shadow-sm relative">
+                        <div class="flex justify-between items-start mb-4">
+                            <span class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+                                ${t.category}
+                            </span>
+                            <div class="flex gap-2">
+                                <button onclick="editTask(${t.id})" class="text-slate-400 hover:text-blue-500"><i class="fas fa-edit text-xs"></i></button>
+                                <button onclick="deleteTask(${t.id})" class="text-slate-400 hover:text-red-500"><i class="fas fa-trash text-xs"></i></button>
+                            </div>
+                        </div>
+                        <h3 class="font-bold text-slate-800 mb-1">${t.title}</h3>
+                        <p class="text-xs text-slate-500 mb-4 leading-relaxed">${t.desc}</p>
+                        
+                        <div class="border-t pt-4">
+                            <p class="text-[10px] font-bold text-slate-400 mb-2">فريق العمل:</p>
+                            <div class="flex flex-wrap gap-2 mb-4">
+                                ${assignedNames.map(c => `
+                                    <div class="group relative flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-1 rounded-md text-[10px] font-bold">
+                                        ${c.name}
+                                        <button onclick="unassign(${t.id}, ${c.id})" class="hover:text-red-500"><i class="fas fa-times"></i></button>
+                                    </div>
+                                `).join('')}
+                                <button onclick="showAssignModal(${t.id})" class="w-6 h-6 rounded-md border-2 border-dashed border-slate-200 text-slate-400 flex items-center justify-center hover:border-blue-300 hover:text-blue-400">
+                                    <i class="fas fa-plus text-[10px]"></i>
+                                </button>
+                            </div>
+                            
+                            <div class="flex gap-2 border-t pt-3">
+                                <button onclick="notifyWhatsApp(${t.id})" class="flex-1 bg-green-50 text-green-700 py-1.5 rounded-lg text-[11px] font-bold hover:bg-green-100 transition-colors">
+                                    <i class="fab fa-whatsapp ml-1"></i> إشعار واتساب
+                                </button>
+                                <button onclick="notifyEmail(${t.id})" class="flex-1 bg-blue-50 text-blue-700 py-1.5 rounded-lg text-[11px] font-bold hover:bg-blue-100 transition-colors">
+                                    <i class="fas fa-envelope ml-1"></i> إرسال إيميل
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Action Logic
+        function editContact(id) {
+            const c = contacts.find(x => x.id === id);
+            showModal("تعديل بيانات الشخص", `
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-500 mb-1">الاسم</label>
+                        <input type="text" id="edit-name" value="${c.name}" class="w-full p-2 border rounded-lg text-sm">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">رقم الواتساب</label>
+                            <input type="text" id="edit-phone" value="${c.phone}" placeholder="9665..." class="w-full p-2 border rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">البريد الإلكتروني</label>
+                            <input type="email" id="edit-email" value="${c.email}" class="w-full p-2 border rounded-lg text-sm">
+                        </div>
+                    </div>
+                    <button onclick="saveContact(${id})" class="w-full bg-slate-800 text-white py-2 rounded-lg text-sm font-bold">حفظ التغييرات</button>
+                </div>
+            `);
+        }
+
+        function saveContact(id) {
+            const c = contacts.find(x => x.id === id);
+            c.name = document.getElementById('edit-name').value;
+            c.phone = document.getElementById('edit-phone').value;
+            c.email = document.getElementById('edit-email').value;
+            closeModal();
+            renderNames();
+            renderTasks();
+            saveData();
+        }
+
+        function showAssignModal(taskId) {
+            const unassigned = contacts.filter(c => !tasks.find(t => t.id === taskId).assigned.includes(c.id));
+            showModal("تعيين شخص للمهمة", `
+                <div class="max-h-60 overflow-y-auto custom-scrollbar space-y-2">
+                    ${unassigned.map(c => `
+                        <button onclick="assign(${taskId}, ${c.id})" class="w-full text-right p-3 hover:bg-blue-50 rounded-lg border text-sm flex justify-between items-center">
+                            <span>${c.name}</span>
+                            <i class="fas fa-plus text-blue-400"></i>
+                        </button>
+                    `).join('')}
+                </div>
+            `);
+        }
+
+        function assign(taskId, contactId) {
+            tasks.find(t => t.id === taskId).assigned.push(contactId);
+            closeModal();
+            renderTasks();
+            saveData();
+        }
+
+        function unassign(taskId, contactId) {
+            const t = tasks.find(x => x.id === taskId);
+            t.assigned = t.assigned.filter(id => id !== contactId);
+            renderTasks();
+            saveData();
+        }
+
+        function addNewTask() {
+            const id = Date.now();
+            tasks.push({ id, title: "مهمة جديدة", desc: "أضف وصفاً هنا", assigned: [], category: "أخرى" });
+            renderTasks();
+            editTask(id);
+        }
+
+        function editTask(id) {
+            const t = tasks.find(x => x.id === id);
+            showModal("تعديل المهمة", `
+                <div class="space-y-4">
+                    <input type="text" id="task-title" value="${t.title}" class="w-full p-2 border rounded-lg font-bold">
+                    <textarea id="task-desc" class="w-full p-2 border rounded-lg text-sm h-24">${t.desc}</textarea>
+                    <input type="text" id="task-cat" value="${t.category}" placeholder="الفئة" class="w-full p-2 border rounded-lg text-xs">
+                    <button onclick="saveTaskDetails(${id})" class="w-full bg-blue-600 text-white py-2 rounded-lg font-bold">تحديث المهمة</button>
+                </div>
+            `);
+        }
+
+        function saveTaskDetails(id) {
+            const t = tasks.find(x => x.id === id);
+            t.title = document.getElementById('task-title').value;
+            t.desc = document.getElementById('task-desc').value;
+            t.category = document.getElementById('task-cat').value;
+            closeModal();
+            renderTasks();
+            saveData();
+        }
+
+        function notifyWhatsApp(taskId) {
+            const t = tasks.find(x => x.id === taskId);
+            const assigned = t.assigned.map(id => contacts.find(c => c.id === id)).filter(c => c.phone);
+            if(assigned.length === 0) return alert("يرجى تعيين أشخاص لديهم أرقام جوال أولاً");
+            
+            const message = encodeURIComponent(`مرحباً، تم تكليفك بمهمة: ${t.title}\nالتفاصيل: ${t.desc}`);
+            window.open(`https://wa.me/${assigned[0].phone}?text=${message}`, '_blank');
+        }
+
+        function notifyEmail(taskId) {
+            const t = tasks.find(x => x.id === taskId);
+            const assigned = t.assigned.map(id => contacts.find(c => c.id === id)).filter(c => c.email);
+            if(assigned.length === 0) return alert("يرجى تعيين أشخاص لديهم بريد إلكتروني أولاً");
+            
+            window.location.href = `mailto:${assigned[0].email}?subject=${t.title}&body=${t.desc}`;
+        }
+
+        // Helper functions
+        function showModal(title, body) {
+            document.getElementById('modalTitle').innerText = title;
+            document.getElementById('modalBody').innerHTML = body;
+            document.getElementById('modalOverlay').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').classList.add('hidden');
+        }
+
+        function filterNames() {
+            const query = document.getElementById('nameSearch').value.toLowerCase();
+            document.querySelectorAll('#namesList > div').forEach(el => {
+                const name = el.querySelector('p').innerText.toLowerCase();
+                el.classList.toggle('hidden', !name.includes(query));
+            });
+        }
+
+        function saveData() {
+            localStorage.setItem('app_contacts', JSON.stringify(contacts));
+            localStorage.setItem('app_tasks', JSON.stringify(tasks));
+        }
+
+        function deleteTask(id) {
+            if(!confirm("هل أنت متأكد من حذف المهمة؟")) return;
+            tasks = tasks.filter(t => t.id !== id);
+            renderTasks();
+            saveData();
+        }
+
+        init();
+    </script>
+</body>
+</html>

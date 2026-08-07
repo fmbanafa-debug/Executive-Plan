@@ -1,0 +1,9 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "tGS1CTVxgKTqbMLkOeC8M"
+uri = "file://index.html"
+type = "unspecified"
+title = "مخطط التنفيذ الذكي — نسخة الاستيراد"
+description = "ملف HTML مستقل محدث يحافظ على التخزين المحلي ويضيف استيراد جهات الاتصال من CSV وVCF وJSON مع المعاينة ومنع التكرار."
